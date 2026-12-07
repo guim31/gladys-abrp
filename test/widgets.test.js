@@ -1,77 +1,79 @@
+// -----------------------------------------------------------------------------
+// The `cars` widget: content within the core budget, bound to the published
+// features, the Gladys name of the car, the error in red.
+// -----------------------------------------------------------------------------
+
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { validateWidgetContent } from '@gladysassistant/integration-sdk';
-import { createFakeGladys } from '@gladysassistant/integration-sdk/testing';
-import { buildDiscoveredDevices } from '../src/devices/index.js';
-import { simulateLanSession } from '../src/devices/plug.js';
-import { DEMO_STATUS_WIDGET, WIDGETS, refreshWidgets } from '../src/widgets.js';
-import { normalizeConfig } from '../src/config.js';
+import { WIDGET_KEY } from '../src/hub.js';
+import {
+  BASE_CONFIG,
+  TOKENS,
+  carId,
+  createDevices,
+  createWorld,
+  featureId,
+  sendData,
+} from './helpers/world.js';
 
-const gladys = createFakeGladys();
-const config = normalizeConfig();
-const demoStatus = WIDGETS[DEMO_STATUS_WIDGET];
+async function content(w, settings = {}, language = 'en') {
+  const ack = await w.fake.widgetGet(WIDGET_KEY, { settings, language });
+  assert.equal(ack.success, true, JSON.stringify(ack.error));
+  const result = ack.data.content ?? ack.data;
+  validateWidgetContent(result);
+  return result;
+}
 
-// What the SDK passes to onWidgetGet, plus the config index.js adds.
-const getContent = (cfg = config) =>
-  demoStatus.get(gladys, { settings: {}, language: 'en', units: 'metric', config: cfg });
+const published = (w) =>
+  new Set(w.fake.discoveredDevices.flatMap((d) => d.features.map((f) => f.external_id)));
 
-test('the demo_status content is rendered exactly as sent', async () => {
-  // [] = nothing the core would drop, truncate or trim to the content budget.
-  assert.deepEqual(validateWidgetContent(await getContent()), []);
-});
-
-test('the degraded plug connection content is valid too', async () => {
-  simulateLanSession(false);
-  try {
-    const content = await getContent();
-    assert.deepEqual(validateWidgetContent(content), []);
-    const status = content.components.find((component) => component.type === 'status');
-    assert.ok(
-      status.items.some((item) => item.color === 'warning'),
-      'degraded shows a warning',
-    );
-  } finally {
-    simulateLanSession(true);
-  }
-});
-
-test('the live tiles reference features the integration publishes', async () => {
-  const featureIds = new Set(
-    buildDiscoveredDevices(gladys, config).flatMap((device) =>
-      device.features.map((feature) => feature.external_id),
-    ),
+test('two cars: live SoC tiles, one status row each', async (t) => {
+  const w = await createWorld({
+    config: { ...BASE_CONFIG, car2_token: 'wrong-token', car2_name: 'Zoé' },
+  });
+  t.after(() => w.close());
+  await createDevices(w);
+  // The user renamed the first car in Gladys.
+  const device = w.gladys.devices.find((d) => d.external_id === carId(w));
+  await w.fake.deviceUpdated({ ...device, name: 'Tesla de Camille' });
+  await sendData(w, { soc: '72' });
+  await sendData(w, { soc: '40' }, 2);
+  const result = await content(w);
+  const tiles = result.components.filter((c) => c.type === 'value');
+  assert.deepEqual(
+    tiles.map((c) => [c.label, c.device_feature]),
+    [
+      ['Tesla de Camille', featureId(w, 'soc', 1)],
+      ['Zoé', featureId(w, 'soc', 2)],
+    ],
   );
-  const liveTiles = (await getContent()).components.filter((c) => c.device_feature);
-  assert.ok(liveTiles.length > 0, 'the template demonstrates a device-bound tile');
-  for (const tile of liveTiles) {
-    assert.ok(featureIds.has(tile.device_feature), `unknown feature ${tile.device_feature}`);
+  for (const tile of tiles) {
+    assert.ok(published(w).has(tile.device_feature));
   }
+  const [status] = result.components.filter((c) => c.type === 'status');
+  assert.deepEqual(status.items, [
+    { label: 'Tesla de Camille', value: '72 % · sent at 10:00', color: 'success' },
+    { label: 'Zoé', value: 'Car token refused by ABRP', color: 'danger' },
+  ]);
 });
 
-test('every button action of the content is handled and answers a short toast', async () => {
-  const buttons = (await getContent()).components.filter((c) => c.type === 'button' && c.action);
-  assert.ok(buttons.length > 0, 'the template demonstrates a widget action');
-  for (const { action } of buttons) {
-    const message = await demoStatus.action(gladys, {
-      actionKey: action.key,
-      params: action.params ?? {},
-      settings: {},
-      config,
-    });
-    assert.ok(message.en, 'the toast carries at least the mandatory `en` text');
-    assert.ok(message.en.length <= 200, 'toasts are capped at 200 characters');
-  }
-});
-
-test('an unknown widget action fails, so the user sees the error', async () => {
-  await assert.rejects(
-    demoStatus.action(gladys, { actionKey: 'unknown', params: {}, settings: {}, config }),
-    /Unknown widget action/,
+test('one car chosen; a car not added; no configuration', async (t) => {
+  const w = await createWorld({ config: { ...BASE_CONFIG, car2_token: TOKENS[1] } });
+  t.after(() => w.close());
+  let result = await content(w, {}, 'fr');
+  assert.match(result.components[0].text, /onglet Découverte/);
+  await createDevices(w);
+  result = await content(w, { device: carId(w, 2) }, 'de');
+  assert.deepEqual(
+    result.components.map((c) => c.type),
+    ['value', 'status'],
   );
-});
+  assert.equal(result.components[0].label, 'SoC in ABRP');
+  assert.equal(result.components[1].items[0].value, 'Wartet auf eine Szene');
 
-test('refreshWidgets nudges every widget', () => {
-  const fresh = createFakeGladys();
-  refreshWidgets(fresh);
-  assert.deepEqual(fresh.fake.widgetRefreshes, Object.keys(WIDGETS));
+  const empty = await createWorld({ config: {} });
+  t.after(() => empty.close());
+  result = await content(empty, {}, 'es');
+  assert.match(result.components[0].text, /clave API de ABRP/);
 });

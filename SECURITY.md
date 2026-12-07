@@ -30,6 +30,17 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+What the integration handles:
+
+- the ABRP API key and the token of each car, stored by Gladys in the
+  configuration of the integration (secret fields), sent only to
+  `api.iternio.com` over HTTPS, in a header and in the request body, never in
+  a URL nor in the logs;
+- `/data/cars.json`: per car, the last values received from the scenes (state
+  of charge, position…, dropped after 30 minutes at restart), the last data
+  point sent and the last error. No key, no token;
+- network: outgoing HTTPS to `api.iternio.com` only.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and ABRP / Iternio, which receive the position of the car by design.

@@ -1,0 +1,148 @@
+# A Better Routeplanner (ABRP)
+
+Esta integración envía el estado de su coche eléctrico a
+[A Better Routeplanner](https://abetterrouteplanner.com) (ABRP), con la API
+oficial de telemetría «Live data» de Iternio, la empresa detrás de ABRP. Sus
+rutas parten entonces del nivel de carga real, y ABRP ajusta su plan al
+consumo del trayecto.
+
+Los valores vienen de sus otras integraciones de Gladys (TeslaMate, Tesla,
+Renault, un cargador, un adaptador OBD…): una escena de Gladys los lee y los
+pasa a la acción **Enviar datos del coche a ABRP**. Gladys no permite que una
+integración lea los dispositivos de otra: la escena hace de puente.
+
+Desarrollada sin clave API de ABRP: sus comentarios son bienvenidos en
+[GitHub](https://github.com/guim31/gladys-abrp/issues). Se probó contra un
+servidor local que sigue la documentación de la API; la respuesta de ABRP a
+una clave API errónea se comprobó en el servicio real.
+
+## Lo que necesita
+
+- Una cuenta de ABRP, con su coche en la app ABRP.
+- Una **clave API de telemetría**: gratuita, Iternio la da bajo petición en
+  contact@iternio.com («Telemetry API key for the Gladys Assistant
+  integration»).
+- El **token** de cada coche: en la app ABRP, abra los ajustes del coche,
+  luego **Live data**, elija **Generic** y copie el token.
+- Una integración de Gladys que conozca el nivel de carga del coche.
+
+## Puesta en marcha
+
+### 1. Configurar la integración
+
+- **Clave API de ABRP**: la clave de telemetría de Iternio.
+- **Coche 1** a **Coche 3**: para cada coche, un **Nombre** (el nombre del
+  dispositivo en Gladys) y su **Token de ABRP**. El primer coche es
+  obligatorio, los otros dos opcionales.
+- **Unidades**: las unidades de los valores que pasan sus escenas (km, km/h y
+  °C, o millas, mph y °F). La integración los convierte para ABRP.
+- **Unidad de potencia**: kW o W. Durante la carga, la potencia se envía en
+  negativo, como espera ABRP, aunque su cargador la indique en positivo.
+- **Idioma de los mensajes**: idioma de los nombres de dispositivos, de los
+  errores y de las variables de escena.
+
+**Probar la conexión** comprueba la clave y cada token con ABRP, sin enviar
+datos.
+
+### 2. Añadir los coches
+
+Cada coche configurado aparece en la pestaña **Descubrir**: añádalo para ver
+lo que se envió y si funcionó.
+
+### 3. Crear la escena
+
+Ejemplo con TeslaMate (los nombres de sus funciones pueden variar):
+
+1. Disparador: **Cambio de estado del dispositivo**, sobre el nivel de batería
+   del coche. Añada un segundo disparador sobre su posición si quiere que la
+   posición siga al conducir.
+2. Acción **Obtener valor del dispositivo** de las funciones que enviar, en un
+   mismo grupo: nivel de batería, posición, carga, temperatura exterior…
+3. Acción **Enviar datos del coche a ABRP**: elija el coche y rellene cada
+   campo con el valor leído justo antes, por ejemplo `{{0.0.last_value}}` para
+   el nivel de batería. Una función de texto (la posición de TeslaMate) se lee
+   con `{{0.1.last_value_string}}`.
+
+Un campo vacío conserva su último valor: una escena puede enviar solo una
+parte de los valores.
+
+## Los dispositivos
+
+Un dispositivo por coche, con:
+
+- **Nivel de carga enviado**: el último nivel de carga aceptado por ABRP;
+- **Último envío correcto**: 1 cuando la última petición funcionó, 0 si no;
+- **Último envío**: fecha y hora del último punto aceptado por ABRP;
+- **Último error**: la hora y el motivo del último rechazo.
+
+## Reglas de envío
+
+- No se envía nada antes de conocer un nivel de carga.
+- Un punto sale cuando cambia el nivel de carga, la posición, el estado de
+  carga o el estado aparcado. Los demás valores (potencia, velocidad,
+  temperatura, odómetro, autonomía) van con él.
+- Nunca dos veces el mismo punto.
+- Como máximo una petición cada 10 segundos al conducir (o justo después de
+  enchufar, desenchufar, aparcar o arrancar), cada 5 minutos si no. Un valor
+  que llega entre medias sale en el siguiente intervalo.
+- Tras una respuesta «Demasiadas peticiones», la integración espera el tiempo
+  que pide ABRP (un minuto por defecto) y luego envía por sí sola los últimos
+  valores. Cuando ABRP no responde, lo intenta de nuevo en el siguiente
+  intervalo.
+
+## Panel
+
+El widget **Datos de ABRP** muestra, por coche, el nivel de carga conocido por
+ABRP (en directo) y la hora del último envío, o el error en rojo. Elija un
+coche en sus ajustes para mostrar solo ese.
+
+## Escenas
+
+### Disparadores
+
+**Error al enviar a ABRP**: ABRP rechazó los datos de un coche, o no responde.
+Se activa una vez por cada nuevo tipo de error, no en cada intento. Filtros:
+el coche y el tipo de error (clave API rechazada, token rechazado, demasiadas
+solicitudes, ABRP no responde, datos rechazados). Variables: el coche, el
+mensaje de error, el tipo de error.
+
+### Acciones
+
+**Enviar datos del coche a ABRP**: campos **Coche**, **SoC (%)**,
+**Potencia**, **Velocidad**, **Posición** (latitud y longitud,
+`48.8566, 2.3522`), **Cargando (1/0)**, **Aparcado (1/0)**, **Temperatura
+exterior**, **Odómetro**, **Autonomía estimada**. Cada campo acepta variables
+de escena. Salida: **Enviado ahora** (falso cuando los valores se guardan para
+el siguiente intervalo o no han cambiado). Un valor no válido, un coche sin
+nivel de carga o un rechazo de ABRP hacen fallar la acción en rojo.
+
+**Leer la próxima carga en ABRP**: el nivel que debe alcanzar la próxima carga
+del plan activo de ABRP. Salida: **Cargar hasta (%)**, por ejemplo para el
+límite de carga del coche. Falla en rojo cuando el plan no prevé carga.
+
+## Solución de problemas
+
+- **«Clave API rechazada por ABRP»**: revise la clave de Iternio. No es el
+  token del coche.
+- **«Token del coche rechazado por ABRP»**: copie de nuevo el token Generic
+  desde la app ABRP; un token nuevo sustituye al anterior.
+- **«Aún no hay nivel de carga»**: la escena debe rellenar el campo SoC al
+  menos una vez, y de nuevo tras cualquier reinicio de más de 30 minutos.
+- **«Valor no válido»**: el mensaje lista los campos. Una variable que apunta
+  a una función sin valor llega vacía y simplemente se omite.
+- **La posición no se mueve en ABRP**: la escena debe ejecutarse también
+  cuando cambia la posición (segundo disparador), no solo con el nivel de
+  carga.
+
+## Límites
+
+- Tres coches como máximo por instalación.
+- Los datos nunca son más recientes que los valores que recibe Gladys: ABRP
+  pide un punto cada 5 a 10 segundos al conducir, algo que pocas
+  integraciones de Gladys proporcionan.
+- El indicador de carga rápida, la temperatura de la batería y la presión de
+  los neumáticos no se envían (Gladys limita una acción a 10 campos).
+- Los valores guardados entre dos escenas (últimos 30 minutos) se quedan en
+  `/data`, en el servidor de Gladys. La posición va a los servidores de
+  Iternio, como con cualquier fuente de datos en directo de ABRP.
+- Sin relación con Iternio ni con A Better Routeplanner.

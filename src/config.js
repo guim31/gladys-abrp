@@ -1,45 +1,63 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Integration configuration: defaults (they mirror the `default` values of the
+// manifest `config_schema`, see test/manifest.test.js) and normalization, so
+// the rest of the code never deals with strings, blanks or `undefined`.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
+export const LANGUAGES = ['en', 'fr', 'de', 'es'];
+
+// Number of cars the configuration offers (car1_… to car3_…). The slot number
+// is the platform id of the device: it never changes.
+export const CAR_SLOTS = [1, 2, 3];
+
+export const UNIT_SYSTEMS = ['metric', 'imperial'];
+export const POWER_UNITS = ['kw', 'w'];
+
 export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
+  api_key: '',
+  car1_name: '',
+  car1_token: '',
+  car2_name: '',
+  car2_token: '',
+  car3_name: '',
+  car3_token: '',
+  units: 'metric',
+  power_unit: 'kw',
+  language: 'fr',
 };
 
+/** A key or a token as pasted: blanks trimmed; null when empty or not plausible. */
+export function parseSecret(raw) {
+  if (typeof raw !== 'string') {
+    return null;
+  }
+  const value = raw.trim();
+  if (!value || value.length > 200 || /\s/.test(value)) {
+    return null;
+  }
+  return value;
+}
+
 /**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
+ * @param {Record<string, unknown>} raw the configuration returned by the SDK
  */
 export function normalizeConfig(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const text = (key) => (typeof source[key] === 'string' ? source[key].trim() : '');
+  const pick = (key, list) => (list.includes(source[key]) ? source[key] : DEFAULT_CONFIG[key]);
+  const cars = [];
+  for (const slot of CAR_SLOTS) {
+    const token = parseSecret(source[`car${slot}_token`]);
+    if (token) {
+      cars.push({ slot, name: text(`car${slot}_name`).slice(0, 60), token });
+    }
+  }
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    apiKey: parseSecret(source.api_key),
+    apiKeyInvalid: Boolean(text('api_key')) && !parseSecret(source.api_key),
+    cars,
+    units: pick('units', UNIT_SYSTEMS),
+    powerUnit: pick('power_unit', POWER_UNITS),
+    language: pick('language', LANGUAGES),
   };
 }
