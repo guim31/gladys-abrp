@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-07
+
 ### Added
 
 - Sends the state of an electric car to A Better Routeplanner (ABRP) through
@@ -26,3 +28,6 @@ the notes of the version's GitHub Release.
   scene action, "ABRP live data" dashboard widget, "Test the connection".
 - Units (metric or imperial, kW or W), texts in English, French, German and
   Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-abrp/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-abrp/releases/tag/v1.0.0
