@@ -71,20 +71,32 @@ export function parseRetryAfter(value, now = Date.now()) {
 
 /** Sorts an error answer into one of the kinds. */
 export function classify(status, body) {
-  const detail = cleanDetail(body?.errortext ?? body?.error ?? body?.errors ?? body?.status);
+  const detail = errorDetail(body);
   if (status === 429) {
     return ERROR_KINDS.RATE_LIMIT;
-  }
-  if (/token/i.test(detail)) {
-    return ERROR_KINDS.TOKEN;
-  }
-  if (status === 401 || status === 403 || /key/i.test(detail)) {
-    return ERROR_KINDS.API_KEY;
   }
   if (status >= 500) {
     return ERROR_KINDS.UNREACHABLE;
   }
+  if (/token/i.test(detail)) {
+    return ERROR_KINDS.TOKEN;
+  }
+  if (status === 401 || status === 403 || /api.?key|unauthori[sz]ed key/i.test(detail)) {
+    return ERROR_KINDS.API_KEY;
+  }
   return ERROR_KINDS.REJECTED;
+}
+
+/** What ABRP says in an error answer: `errortext`, `error` or `errors`. */
+export function errorDetail(body) {
+  const raw = body?.errortext ?? body?.error ?? body?.errors;
+  if (raw === undefined || raw === null) {
+    return '';
+  }
+  if (typeof raw === 'object') {
+    return cleanDetail(Array.isArray(raw) ? raw.join(', ') : JSON.stringify(raw));
+  }
+  return cleanDetail(raw);
 }
 
 /**
@@ -139,7 +151,7 @@ export function createClient({
     if (!response.ok || !body || body.status !== 'ok') {
       const kind = classify(response.status, body);
       const detail =
-        cleanDetail(body?.errortext ?? body?.error) ||
+        errorDetail(body) ||
         (body ? `status ${cleanDetail(body.status)}` : `HTTP ${response.status}`);
       throw new AbrpError(kind, detail, { status: response.status });
     }

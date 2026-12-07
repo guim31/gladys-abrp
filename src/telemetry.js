@@ -206,7 +206,7 @@ export const isDriving = (latest) => latest.is_parked === false || (latest.speed
 
 /**
  * When the next data point is due.
- * @param {object} car { latest, sent, attemptAt, blockedUntil }
+ * @param {object} car { latest, sent, failed, attemptAt, blockedUntil }
  * @returns {null | { at: number, point: object }} null: nothing to send
  */
 export function nextSend(car) {
@@ -216,6 +216,10 @@ export function nextSend(car) {
   }
   const point = buildPoint(latest);
   if (sent && samePoint(point, sent)) {
+    return null;
+  }
+  // ABRP refused this very point (key, token, data): wait for new values.
+  if (car.failed && samePoint(point, car.failed)) {
     return null;
   }
   const triggered = !sent || TRIGGER_KEYS.some((key) => point[key] !== sent[key]);

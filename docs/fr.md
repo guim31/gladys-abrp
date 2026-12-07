@@ -87,6 +87,9 @@ Un appareil par voiture, avec :
 - Une requête toutes les 10 secondes au plus en roulant (ou juste après un
   branchement, un débranchement, un stationnement ou un départ), toutes les
   5 minutes sinon. Une valeur arrivée entre-temps part au créneau suivant.
+  L'intégration sait que la voiture roule par le champ **Garée (1/0)** (0) ou
+  une **Vitesse** supérieure à zéro : sans l'un des deux, elle reste au rythme
+  de 5 minutes.
 - Après une réponse « Trop de requêtes », l'intégration attend le temps
   demandé par ABRP (une minute par défaut), puis envoie d'elle-même les
   dernières valeurs. Quand ABRP ne répond pas, elle réessaie au créneau
@@ -96,7 +99,8 @@ Un appareil par voiture, avec :
 
 Le widget **Données ABRP** montre, par voiture, le niveau de charge connu
 d'ABRP (en direct) et l'heure du dernier envoi, ou l'erreur en rouge. Choisissez
-une voiture dans ses réglages pour n'afficher qu'elle.
+une voiture dans ses réglages pour n'afficher qu'elle, et **Masquer** les
+tuiles ou les lignes d'état si vous le souhaitez.
 
 ## Scènes
 

@@ -83,7 +83,9 @@ One device per car, with:
 - Never twice the same data point.
 - At most one request every 10 seconds while driving (or right after the car
   is plugged in, unplugged, parked or leaves), every 5 minutes otherwise. A
-  value that arrives in between is sent at the next slot.
+  value that arrives in between is sent at the next slot. The integration
+  knows the car is driving from the **Parked (1/0)** field (0) or a **Speed**
+  above zero: without either, it keeps the 5-minute rate.
 - After a "Too many requests" answer, the integration waits as long as ABRP
   asks (one minute by default), then sends the latest values on its own. When
   ABRP does not answer, it tries again at the next slot.
@@ -92,7 +94,8 @@ One device per car, with:
 
 The **ABRP live data** widget shows, per car, the state of charge known by
 ABRP (live) and the time of the last send, or the error in red. Choose a car
-in its settings to show only that one.
+in its settings to show only that one, and **Hide** the tiles or the status
+rows if you want.
 
 ## Scenes
 

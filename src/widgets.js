@@ -10,13 +10,14 @@
 //   - one status row per car: the time of the last send, or the error.
 // A car chosen in the settings narrows the widget to it.
 //
-// Budget (8 components, 2 texts): at most 3 tiles and 1 status list.
+// Budget (8 components, 2 texts): at most 3 tiles and 1 status list. Each
+// block can be hidden in the settings (`hide`).
 // -----------------------------------------------------------------------------
 
 import { WIDGET_COLORS } from '@gladysassistant/integration-sdk';
 import { carIds, slotOf } from './devices.js';
 import { WIDGET_KEY } from './hub.js';
-import { ERROR_TEXT, formatTime, pick } from './texts.js';
+import { ERROR_TEXT, formatShort, pick } from './texts.js';
 
 export const TEXT = {
   noConfig: {
@@ -32,7 +33,6 @@ export const TEXT = {
     es: 'Añada primero el coche desde la pestaña Descubrir de la integración.',
   },
   soc: { en: 'SoC in ABRP', fr: 'SoC dans ABRP', de: 'SoC in ABRP', es: 'SoC en ABRP' },
-  sentAt: { en: 'sent at', fr: 'envoyé à', de: 'gesendet um', es: 'enviado a las' },
   waiting: {
     en: 'Waiting for a scene',
     fr: 'En attente d’une scène',
@@ -56,7 +56,7 @@ function statusRow(hub, car, language) {
     return {
       label,
       value:
-        `${car.sent?.soc ?? '?'} % · ${text('sentAt', language)} ${formatTime(car.successAt, language, hub.timeZone)}`.slice(
+        `${car.sent?.soc ?? '?'} % · ${formatShort(car.successAt, hub.now(), language, hub.timeZone)}`.slice(
           0,
           40,
         ),
@@ -86,16 +86,23 @@ export const WIDGETS = {
           components: [{ type: 'text', text: text('notAdded', language) }],
         };
       }
-      const components = cars.slice(0, 3).map((car) => ({
+      // Blocks the user chose to hide; never both (an empty widget says nothing).
+      const hidden = Array.isArray(settings.hide) ? settings.hide : [];
+      const showTiles = !hidden.includes('tiles');
+      const showStatus = !hidden.includes('status') || !showTiles;
+      const tiles = cars.slice(0, 3).map((car) => ({
         type: 'value',
         label: (cars.length === 1 ? text('soc', language) : hub.displayName(car)).slice(0, 24),
         device_feature: carIds(hub.gladys, car.slot).feature('soc'),
         icon: 'battery-charging',
       }));
-      components.push({
-        type: 'status',
-        items: cars.map((car) => statusRow(hub, car, language)),
-      });
+      const components = showTiles ? tiles : [];
+      if (showStatus) {
+        components.push({
+          type: 'status',
+          items: cars.map((car) => statusRow(hub, car, language)),
+        });
+      }
       return { ttl_seconds: 60, components };
     },
   },

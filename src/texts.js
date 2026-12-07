@@ -226,3 +226,20 @@ export function formatTime(ms, language, timeZone) {
     timeZone,
   }).format(new Date(ms));
 }
+
+/** The time of a send for the widget: the time only today, the day and the time otherwise. */
+export function formatShort(ms, nowMs, language, timeZone) {
+  const locale = language === 'en' ? 'en-GB' : language;
+  const day = (value) =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone }).format(new Date(value));
+  const time = formatTime(ms, language, timeZone);
+  if (day(ms) === day(nowMs)) {
+    return time;
+  }
+  const date = new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: '2-digit',
+    timeZone,
+  }).format(new Date(ms));
+  return `${date} ${time}`;
+}

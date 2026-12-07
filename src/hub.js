@@ -70,6 +70,8 @@ export class AbrpHub {
     this.cars = new Map();
     this.heartbeat = null;
     this.stopped = false;
+    // The writes to /data, one after the other.
+    this.saving = Promise.resolve();
   }
 
   // --- Lifecycle ---------------------------------------------------------------
@@ -80,6 +82,8 @@ export class AbrpHub {
     await this.publishDevices();
     await this.publishConnection();
     await this.publishAllStates();
+    // A point that was waiting for its slot when the container stopped.
+    this.rescheduleAll();
     this.heartbeat = this.timers.setInterval(() => {
       this.publishAllStates().catch((err) => logger.debug('Heartbeat failed', err));
     }, HEARTBEAT_CHECK_MS);
@@ -97,6 +101,7 @@ export class AbrpHub {
 
   async reconfigure(config) {
     this.apply(config);
+    this.rescheduleAll();
     await this.publishDevices();
     await this.publishConnection();
     await this.publishAllStates();
@@ -119,15 +124,20 @@ export class AbrpHub {
 
   /** Takes a new configuration, keeping the state of the cars still there. */
   apply(config, saved = null) {
+    const keyChanged = Boolean(this.config) && this.config.apiKey !== config.apiKey;
     this.config = config;
     const next = new Map();
     for (const { slot, name, token } of config.cars) {
       const car = this.cars.get(slot) ?? this.restore(slot, saved?.[slot]);
-      if (car.token && car.token !== token) {
+      const tokenChanged = Boolean(car.token) && car.token !== token;
+      if (tokenChanged) {
         // Another ABRP vehicle: what was sent for the old one says nothing.
         car.sent = null;
-        car.attemptAt = 0;
         car.blockedUntil = 0;
+      }
+      if (keyChanged || tokenChanged) {
+        // The refusal was about the old key or token: try the new one now.
+        this.clearRefusal(car);
       }
       car.name = name;
       car.token = token;
@@ -141,6 +151,25 @@ export class AbrpHub {
     this.cars = next;
   }
 
+  /** Forgets a key or token refusal, so the pending point goes out at once. */
+  clearRefusal(car) {
+    if ([ERROR_KINDS.API_KEY, ERROR_KINDS.TOKEN].includes(car.status)) {
+      car.status = null;
+    }
+    car.failed = null;
+    car.attemptAt = 0;
+  }
+
+  /** Arms the timer of every car that has a point waiting. */
+  rescheduleAll() {
+    for (const car of this.cars.values()) {
+      const due = nextSend(car);
+      if (due) {
+        this.schedule(car, due.at);
+      }
+    }
+  }
+
   restore(slot, saved) {
     const car = {
       slot,
@@ -149,6 +178,7 @@ export class AbrpHub {
       latest: {},
       receivedAt: 0,
       sent: null,
+      failed: null,
       attemptAt: 0,
       blockedUntil: 0,
       successAt: 0,
@@ -160,6 +190,11 @@ export class AbrpHub {
     if (saved && typeof saved === 'object') {
       if (typeof saved.successAt === 'number') {
         car.successAt = saved.successAt;
+      }
+      for (const key of ['attemptAt', 'blockedUntil']) {
+        if (Number.isFinite(saved[key])) {
+          car[key] = saved[key];
+        }
       }
       if (saved.error && typeof saved.error.kind === 'string') {
         car.error = {
@@ -185,13 +220,22 @@ export class AbrpHub {
     return car;
   }
 
-  async persist() {
+  /** Writes the state to /data, after the writes already under way. */
+  persist() {
+    const run = this.saving.then(() => this.write());
+    this.saving = run.catch(() => {});
+    return run;
+  }
+
+  async write() {
     const data = {};
     for (const [slot, car] of this.cars) {
       data[slot] = {
         latest: car.latest,
         receivedAt: car.receivedAt,
         sent: car.sent,
+        attemptAt: car.attemptAt,
+        blockedUntil: car.blockedUntil,
         successAt: car.successAt,
         status: car.status,
         error: car.error,
@@ -385,6 +429,8 @@ export class AbrpHub {
       Object.assign(car.latest, values);
       if (Object.keys(values).length) {
         car.receivedAt = this.now();
+        // Kept for a restart while the point waits for its slot.
+        await this.persist();
       }
       if (car.latest.soc === undefined) {
         throw new ActionFailure(ACTION_TEXT.noSoc);
@@ -420,7 +466,7 @@ export class AbrpHub {
     if (value === null) {
       throw new ActionFailure(ACTION_TEXT.noPlan);
     }
-    logger.info(`${this.logName(car)}: next charge to ${value} %`);
+    logger.debug(`${this.logName(car)}: next charge to ${value} %`);
     return { next_charge: value };
   }
 
@@ -441,15 +487,23 @@ export class AbrpHub {
       try {
         await this.client.getNextCharge(this.config.apiKey, car.token);
         ok.push(this.displayName(car));
+        this.clearRefusal(car);
       } catch (err) {
         const error = this.toError(err);
         failed.push(this.errorText(error, this.displayName(car)));
+        if ([ERROR_KINDS.API_KEY, ERROR_KINDS.TOKEN].includes(error.kind)) {
+          car.status = error.kind;
+          car.error = { kind: error.kind, detail: error.detail, at: error.at };
+        }
         if (error.kind === ERROR_KINDS.API_KEY) {
           break;
         }
       }
     }
     logger.info(`Connection test: ${ok.length} car(s) accepted, ${failed.length} refused`);
+    await this.publishConnection().catch((err) => logger.debug('Status not sent', err));
+    await this.publishAllStates();
+    this.rescheduleAll();
     if (failed.length) {
       throw new ActionFailure(withList(ACTION_TEXT.testFailed, failed));
     }
@@ -493,7 +547,7 @@ export class AbrpHub {
   }
 
   schedule(car, at) {
-    if (this.stopped || (car.timer && car.timer.at <= at)) {
+    if (this.stopped || this.cars.get(car.slot) !== car || (car.timer && car.timer.at <= at)) {
       return;
     }
     this.cancelTimer(car);
@@ -533,11 +587,17 @@ export class AbrpHub {
     const now = this.now();
     car.attemptAt = now;
     const tlm = { utc: Math.floor(now / 1000), ...point };
+    const { token } = car;
+    const { apiKey } = this.config;
     let error = null;
     try {
-      await this.client.send(this.config.apiKey, car.token, tlm);
+      await this.client.send(apiKey, token, tlm);
     } catch (err) {
       error = this.toError(err);
+    }
+    if (this.cars.get(car.slot) !== car || car.token !== token || this.config.apiKey !== apiKey) {
+      // The configuration changed during the request: its outcome is stale.
+      return error;
     }
     const previous = car.status;
     if (error) {
@@ -559,9 +619,13 @@ export class AbrpHub {
         if (due) {
           this.schedule(car, due.at);
         }
+      } else {
+        // Refused for what it is: not sent again until something changes.
+        car.failed = point;
       }
     } else {
       car.status = 'ok';
+      car.failed = null;
       car.sent = point;
       car.successAt = now;
       this.issues.ok(`send:${car.slot}`, `${this.logName(car)}: ABRP accepts the data again`);

@@ -395,3 +395,67 @@ test('missing API key or car: the configuration screen says what to enter', asyn
   assert.match(w.fake.connectionStatus.message.en, /token of at least one car/);
   assert.deepEqual(w.fake.discoveredDevices, []);
 });
+
+test('two cars sending at once both reach /data', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gladys-abrp-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const w = await world(t, { dataDir: dir, config: { ...BASE_CONFIG, car2_token: TOKENS[1] } });
+  const lines = [];
+  t.mock.method(console, 'error', (...args) => lines.push(args.join(' ')));
+  await Promise.all([sendData(w, { soc: '41' }), sendData(w, { soc: '42' }, 2)]);
+  await w.hub.saving;
+  const saved = JSON.parse(await readFile(join(dir, 'cars.json'), 'utf8'));
+  assert.equal(saved[1].sent.soc, 41);
+  assert.equal(saved[2].sent.soc, 42);
+  assert.deepEqual(lines, []);
+});
+
+test('a point waiting for its slot survives a restart', async (t) => {
+  const dir = await mkdtemp(join(tmpdir(), 'gladys-abrp-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const abrp = await new FakeAbrp().start();
+  t.after(() => abrp.close());
+  const first = await createWorld({ dataDir: dir, abrp });
+  await sendData(first, { soc: '60', is_parked: '1' });
+  await first.advance(60_000);
+  assert.deepEqual((await sendData(first, { soc: '61' })).data.outputs, { sent: false });
+  await first.close();
+  const second = await createWorld({
+    dataDir: dir,
+    abrp,
+    clock: createClock(START + 120_000),
+  });
+  t.after(() => second.close());
+  await second.advance(179_000);
+  assert.equal(abrp.points.length, 1);
+  await second.advance(1000);
+  assert.equal(abrp.points.length, 2);
+  assert.equal(abrp.points[1].tlm.soc, 61);
+});
+
+test('a key fixed after a refusal: status back at once, the pending point sent', async (t) => {
+  const w = await world(t, { config: { ...BASE_CONFIG, api_key: 'not-the-key' } });
+  await sendData(w, { soc: '50', is_parked: '1' });
+  assert.equal(w.fake.connectionStatus.connected, false);
+  // The same values again: not sent twice to a refusing ABRP.
+  await w.advance(600_000);
+  await sendData(w, { soc: '50' });
+  assert.equal(w.abrp.requests.length, 1);
+  await w.fake.configUpdated({ ...BASE_CONFIG });
+  assert.equal(w.fake.connectionStatus.connected, true);
+  await w.advance(0);
+  assert.equal(w.abrp.points.length, 1);
+  assert.equal(w.fake.lastState(featureId(w, 'sent_ok')), 1);
+});
+
+test('a successful connection test clears a key refusal', async (t) => {
+  const w = await world(t);
+  Object.assign(w.hub.cars.get(1), {
+    status: 'api_key',
+    error: { kind: 'api_key', detail: 'Unauthorized Key', at: START },
+  });
+  await w.hub.publishConnection();
+  assert.equal(w.fake.connectionStatus.connected, false);
+  assert.equal((await w.fake.action('test_connection', {})).success, true);
+  assert.equal(w.fake.connectionStatus.connected, true);
+});

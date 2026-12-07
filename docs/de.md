@@ -86,7 +86,9 @@ Ein Gerät pro Auto, mit:
 - Nie zweimal derselbe Datenpunkt.
 - Höchstens eine Anfrage alle 10 Sekunden beim Fahren (oder direkt nach
   Einstecken, Ausstecken, Parken oder Losfahren), sonst alle 5 Minuten. Ein
-  Wert, der dazwischen kommt, geht im nächsten Zeitfenster raus.
+  Wert, der dazwischen kommt, geht im nächsten Zeitfenster raus. Die Integration erkennt das Fahren am Feld **Geparkt (1/0)**
+  (0) oder an einer **Geschwindigkeit** über null: Ohne beides bleibt sie beim
+  5-Minuten-Takt.
 - Nach der Antwort „Zu viele Anfragen“ wartet die Integration so lange, wie
   ABRP verlangt (standardmäßig eine Minute), und sendet dann von selbst die
   letzten Werte. Antwortet ABRP nicht, versucht sie es im nächsten Zeitfenster
@@ -96,7 +98,8 @@ Ein Gerät pro Auto, mit:
 
 Das Widget **ABRP-Live-Daten** zeigt pro Auto den Ladestand, den ABRP kennt
 (live), und die Uhrzeit des letzten Versands, oder den Fehler in Rot. Wähle in
-seinen Einstellungen ein Auto, um nur dieses zu zeigen.
+seinen Einstellungen ein Auto, um nur dieses zu zeigen, und blende mit
+**Ausblenden** die Kacheln oder die Statuszeilen aus, wenn du willst.
 
 ## Szenen
 

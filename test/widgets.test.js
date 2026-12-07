@@ -53,7 +53,7 @@ test('two cars: live SoC tiles, one status row each', async (t) => {
   }
   const [status] = result.components.filter((c) => c.type === 'status');
   assert.deepEqual(status.items, [
-    { label: 'Tesla de Camille', value: '72 % · sent at 10:00', color: 'success' },
+    { label: 'Tesla de Camille', value: '72 % · 10:00', color: 'success' },
     { label: 'Zoé', value: 'Car token refused by ABRP', color: 'danger' },
   ]);
 });
@@ -76,4 +76,28 @@ test('one car chosen; a car not added; no configuration', async (t) => {
   t.after(() => empty.close());
   result = await content(empty, {}, 'es');
   assert.match(result.components[0].text, /clave API de ABRP/);
+});
+
+test('blocks can be hidden, never both; an old send shows its day', async (t) => {
+  const w = await createWorld();
+  t.after(() => w.close());
+  await createDevices(w);
+  await sendData(w, { soc: '55' });
+  await w.advance(26 * 3600_000);
+  let result = await content(w, { hide: ['tiles'] });
+  assert.deepEqual(
+    result.components.map((c) => c.type),
+    ['status'],
+  );
+  assert.equal(result.components[0].items[0].value, '55 % · 07/12 10:00');
+  result = await content(w, { hide: ['status'] });
+  assert.deepEqual(
+    result.components.map((c) => c.type),
+    ['value'],
+  );
+  result = await content(w, { hide: ['tiles', 'status'] });
+  assert.deepEqual(
+    result.components.map((c) => c.type),
+    ['status'],
+  );
 });

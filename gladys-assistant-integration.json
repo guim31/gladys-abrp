@@ -734,6 +734,36 @@
             "de": "Auto (leer: alle)",
             "es": "Coche (vacío: todos)"
           }
+        },
+        {
+          "key": "hide",
+          "type": "multi_select",
+          "label": {
+            "en": "Hide",
+            "fr": "Masquer",
+            "de": "Ausblenden",
+            "es": "Ocultar"
+          },
+          "options": [
+            {
+              "value": "tiles",
+              "label": {
+                "en": "State of charge tiles",
+                "fr": "Tuiles du niveau de charge",
+                "de": "Ladestand-Kacheln",
+                "es": "Mosaicos del nivel de carga"
+              }
+            },
+            {
+              "value": "status",
+              "label": {
+                "en": "Send status",
+                "fr": "État des envois",
+                "de": "Versandstatus",
+                "es": "Estado de los envíos"
+              }
+            }
+          ]
         }
       ]
     }

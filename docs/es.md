@@ -84,7 +84,9 @@ Un dispositivo por coche, con:
 - Nunca dos veces el mismo punto.
 - Como máximo una petición cada 10 segundos al conducir (o justo después de
   enchufar, desenchufar, aparcar o arrancar), cada 5 minutos si no. Un valor
-  que llega entre medias sale en el siguiente intervalo.
+  que llega entre medias sale en el siguiente intervalo. La integración sabe que el coche circula por el campo
+  **Aparcado (1/0)** (0) o una **Velocidad** mayor que cero: sin ninguno de
+  los dos, se queda en el ritmo de 5 minutos.
 - Tras una respuesta «Demasiadas peticiones», la integración espera el tiempo
   que pide ABRP (un minuto por defecto) y luego envía por sí sola los últimos
   valores. Cuando ABRP no responde, lo intenta de nuevo en el siguiente
@@ -94,7 +96,8 @@ Un dispositivo por coche, con:
 
 El widget **Datos de ABRP** muestra, por coche, el nivel de carga conocido por
 ABRP (en directo) y la hora del último envío, o el error en rojo. Elija un
-coche en sus ajustes para mostrar solo ese.
+coche en sus ajustes para mostrar solo ese, y **Ocultar** los mosaicos o las
+líneas de estado si lo desea.
 
 ## Escenas
 
