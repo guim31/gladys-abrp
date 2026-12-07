@@ -1,177 +1,771 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "A Better Routeplanner",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Sends your EV's battery level, position and charging state to ABRP for accurate routes.",
+    "fr": "Envoie niveau de batterie, position et charge de votre VE à ABRP pour des itinéraires justes.",
+    "de": "Sendet Akkustand, Position und Ladezustand deines E-Autos an ABRP für genaue Routen.",
+    "es": "Envía nivel de batería, posición y carga de su VE a ABRP para rutas precisas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-abrp:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-abrp/main/cover.png",
+  "categories": ["vehicles"],
+  "transports": ["cloud"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
+      "label": {
+        "en": "A Better Routeplanner (ABRP)",
+        "fr": "A Better Routeplanner (ABRP)",
+        "de": "A Better Routeplanner (ABRP)",
+        "es": "A Better Routeplanner (ABRP)"
+      },
       "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+        "en": "Sends the state of charge of your electric car to ABRP, so routes start from the real battery level. A Gladys scene feeds the values: see the guide.",
+        "fr": "Envoie le niveau de charge de votre voiture électrique à ABRP, pour que les itinéraires partent du vrai niveau de batterie. Une scène Gladys fournit les valeurs : voir le guide.",
+        "de": "Sendet den Ladestand deines Elektroautos an ABRP, damit Routen vom echten Akkustand ausgehen. Eine Gladys-Szene liefert die Werte: siehe Anleitung.",
+        "es": "Envía el nivel de carga de su coche eléctrico a ABRP, para que las rutas partan del nivel real de batería. Una escena de Gladys aporta los valores: vea la guía."
       },
       "links": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "url": "https://github.com/guim31/gladys-abrp/blob/main/docs/en.md",
+          "label": {
+            "en": "Setup guide",
+            "fr": "Guide d'installation",
+            "de": "Installationsanleitung",
+            "es": "Guía de instalación"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
+      "key": "api_key",
+      "type": "secret",
+      "label": {
+        "en": "ABRP API key",
+        "fr": "Clé d'API ABRP",
+        "de": "ABRP-API-Schlüssel",
+        "es": "Clave API de ABRP"
       },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
+      "description": {
+        "en": "Telemetry API key, free from Iternio (the company behind ABRP) on request: see the guide.",
+        "fr": "Clé de l'API de télémétrie, gratuite sur demande auprès d'Iternio (la société d'ABRP) : voir le guide.",
+        "de": "Schlüssel der Telemetrie-API, kostenlos auf Anfrage bei Iternio (der Firma hinter ABRP): siehe Anleitung.",
+        "es": "Clave de la API de telemetría, gratuita bajo petición a Iternio (la empresa de ABRP): vea la guía."
+      },
+      "required": true
     },
     {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
+      "key": "car1",
+      "type": "section",
+      "label": {
+        "en": "Car 1",
+        "fr": "Voiture 1",
+        "de": "Auto 1",
+        "es": "Coche 1"
       },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
+      "description": {
+        "en": "In the ABRP app: car settings, Live data, Generic, then copy the token.",
+        "fr": "Dans l'appli ABRP : réglages de la voiture, Données en direct, Generic, puis copiez le jeton.",
+        "de": "In der ABRP-App: Fahrzeugeinstellungen, Live-Daten, Generic, dann das Token kopieren.",
+        "es": "En la app ABRP: ajustes del coche, Datos en vivo, Generic, y copie el token."
+      }
     },
     {
-      "key": "unit",
-      "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
+      "key": "car1_name",
+      "type": "string",
+      "label": {
+        "en": "Name",
+        "fr": "Nom",
+        "de": "Name",
+        "es": "Nombre"
+      },
+      "description": {
+        "en": "Name of the device in Gladys.",
+        "fr": "Nom de l'appareil dans Gladys.",
+        "de": "Name des Geräts in Gladys.",
+        "es": "Nombre del dispositivo en Gladys."
+      },
       "required": false,
-      "default": "celsius",
+      "placeholder": {
+        "en": "e.g. Model 3",
+        "fr": "ex. Zoé",
+        "de": "z. B. ID.3",
+        "es": "p. ej. Model 3"
+      },
+      "default": ""
+    },
+    {
+      "key": "car1_token",
+      "type": "secret",
+      "label": {
+        "en": "ABRP token",
+        "fr": "Jeton ABRP",
+        "de": "ABRP-Token",
+        "es": "Token de ABRP"
+      },
+      "description": {
+        "en": "Generic token of this car, from the ABRP app.",
+        "fr": "Jeton Generic de cette voiture, depuis l'appli ABRP.",
+        "de": "Generic-Token dieses Autos, aus der ABRP-App.",
+        "es": "Token Generic de este coche, desde la app ABRP."
+      },
+      "required": true
+    },
+    {
+      "key": "car2",
+      "type": "section",
+      "label": {
+        "en": "Car 2",
+        "fr": "Voiture 2",
+        "de": "Auto 2",
+        "es": "Coche 2"
+      },
+      "description": {
+        "en": "Optional: a second or third car, with its own token.",
+        "fr": "Facultatif : une deuxième ou troisième voiture, avec son propre jeton.",
+        "de": "Optional: ein zweites oder drittes Auto, mit eigenem Token.",
+        "es": "Opcional: un segundo o tercer coche, con su propio token."
+      }
+    },
+    {
+      "key": "car2_name",
+      "type": "string",
+      "label": {
+        "en": "Name",
+        "fr": "Nom",
+        "de": "Name",
+        "es": "Nombre"
+      },
+      "description": {
+        "en": "Name of the device in Gladys.",
+        "fr": "Nom de l'appareil dans Gladys.",
+        "de": "Name des Geräts in Gladys.",
+        "es": "Nombre del dispositivo en Gladys."
+      },
+      "required": false,
+      "placeholder": {
+        "en": "e.g. Model 3",
+        "fr": "ex. Zoé",
+        "de": "z. B. ID.3",
+        "es": "p. ej. Model 3"
+      },
+      "default": ""
+    },
+    {
+      "key": "car2_token",
+      "type": "secret",
+      "label": {
+        "en": "ABRP token",
+        "fr": "Jeton ABRP",
+        "de": "ABRP-Token",
+        "es": "Token de ABRP"
+      },
+      "description": {
+        "en": "Generic token of this car, from the ABRP app.",
+        "fr": "Jeton Generic de cette voiture, depuis l'appli ABRP.",
+        "de": "Generic-Token dieses Autos, aus der ABRP-App.",
+        "es": "Token Generic de este coche, desde la app ABRP."
+      },
+      "required": false
+    },
+    {
+      "key": "car3",
+      "type": "section",
+      "label": {
+        "en": "Car 3",
+        "fr": "Voiture 3",
+        "de": "Auto 3",
+        "es": "Coche 3"
+      },
+      "description": {
+        "en": "Optional: a second or third car, with its own token.",
+        "fr": "Facultatif : une deuxième ou troisième voiture, avec son propre jeton.",
+        "de": "Optional: ein zweites oder drittes Auto, mit eigenem Token.",
+        "es": "Opcional: un segundo o tercer coche, con su propio token."
+      }
+    },
+    {
+      "key": "car3_name",
+      "type": "string",
+      "label": {
+        "en": "Name",
+        "fr": "Nom",
+        "de": "Name",
+        "es": "Nombre"
+      },
+      "description": {
+        "en": "Name of the device in Gladys.",
+        "fr": "Nom de l'appareil dans Gladys.",
+        "de": "Name des Geräts in Gladys.",
+        "es": "Nombre del dispositivo en Gladys."
+      },
+      "required": false,
+      "placeholder": {
+        "en": "e.g. Model 3",
+        "fr": "ex. Zoé",
+        "de": "z. B. ID.3",
+        "es": "p. ej. Model 3"
+      },
+      "default": ""
+    },
+    {
+      "key": "car3_token",
+      "type": "secret",
+      "label": {
+        "en": "ABRP token",
+        "fr": "Jeton ABRP",
+        "de": "ABRP-Token",
+        "es": "Token de ABRP"
+      },
+      "description": {
+        "en": "Generic token of this car, from the ABRP app.",
+        "fr": "Jeton Generic de cette voiture, depuis l'appli ABRP.",
+        "de": "Generic-Token dieses Autos, aus der ABRP-App.",
+        "es": "Token Generic de este coche, desde la app ABRP."
+      },
+      "required": false
+    },
+    {
+      "key": "values",
+      "type": "section",
+      "label": {
+        "en": "Values sent by the scenes",
+        "fr": "Valeurs envoyées par les scènes",
+        "de": "Von den Szenen gesendete Werte",
+        "es": "Valores enviados por las escenas"
+      },
+      "description": {
+        "en": "Units of the values your scenes pass to the action. The integration converts them for ABRP.",
+        "fr": "Unités des valeurs que vos scènes passent à l'action. L'intégration les convertit pour ABRP.",
+        "de": "Einheiten der Werte, die deine Szenen an die Aktion übergeben. Die Integration rechnet sie für ABRP um.",
+        "es": "Unidades de los valores que sus escenas pasan a la acción. La integración los convierte para ABRP."
+      }
+    },
+    {
+      "key": "units",
+      "type": "select",
+      "label": {
+        "en": "Units",
+        "fr": "Unités",
+        "de": "Einheiten",
+        "es": "Unidades"
+      },
+      "description": {
+        "en": "Speed, odometer, range and outside temperature.",
+        "fr": "Vitesse, odomètre, autonomie et température extérieure.",
+        "de": "Geschwindigkeit, Kilometerstand, Reichweite und Außentemperatur.",
+        "es": "Velocidad, odómetro, autonomía y temperatura exterior."
+      },
+      "required": false,
+      "default": "metric",
       "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
+        {
+          "value": "metric",
+          "label": {
+            "en": "km, km/h, °C",
+            "fr": "km, km/h, °C",
+            "de": "km, km/h, °C",
+            "es": "km, km/h, °C"
+          }
+        },
+        {
+          "value": "imperial",
+          "label": {
+            "en": "miles, mph, °F",
+            "fr": "miles, mph, °F",
+            "de": "Meilen, mph, °F",
+            "es": "millas, mph, °F"
+          }
+        }
       ]
     },
     {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
+      "key": "power_unit",
+      "type": "select",
+      "label": {
+        "en": "Power unit",
+        "fr": "Unité de puissance",
+        "de": "Leistungseinheit",
+        "es": "Unidad de potencia"
+      },
       "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+        "en": "Unit of the power field. While charging, the power is sent negative, as ABRP expects.",
+        "fr": "Unité du champ Puissance. Pendant une charge, la puissance est envoyée en négatif, comme ABRP l'attend.",
+        "de": "Einheit des Felds Leistung. Beim Laden wird die Leistung negativ gesendet, wie ABRP es erwartet.",
+        "es": "Unidad del campo Potencia. Durante la carga, la potencia se envía en negativo, como espera ABRP."
       },
       "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "default": "kw",
+      "options": [
+        {
+          "value": "kw",
+          "label": {
+            "en": "kW",
+            "fr": "kW",
+            "de": "kW",
+            "es": "kW"
+          }
+        },
+        {
+          "value": "w",
+          "label": {
+            "en": "W",
+            "fr": "W",
+            "de": "W",
+            "es": "W"
+          }
+        }
+      ]
+    },
+    {
+      "key": "language",
+      "type": "select",
+      "label": {
+        "en": "Language of the messages",
+        "fr": "Langue des messages",
+        "de": "Sprache der Meldungen",
+        "es": "Idioma de los mensajes"
+      },
+      "description": {
+        "en": "Language of the device names, of the errors and of the scene variables (Gladys does not tell an integration yours).",
+        "fr": "Langue des noms d'appareils, des erreurs et des variables de scène (Gladys ne transmet pas la vôtre à une intégration).",
+        "de": "Sprache der Gerätenamen, der Fehler und der Szenenvariablen (Gladys teilt einer Integration deine nicht mit).",
+        "es": "Idioma de los nombres de dispositivos, de los errores y de las variables de escena (Gladys no comunica el suyo a una integración)."
+      },
+      "required": false,
+      "default": "fr",
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "test_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 45
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "send_failed",
+      "label": {
+        "en": "Sending to ABRP failed",
+        "fr": "Échec de l'envoi à ABRP",
+        "de": "Senden an ABRP fehlgeschlagen",
+        "es": "Error al enviar a ABRP"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "ABRP refused the data of a car, or does not answer. Fires once per new kind of error, not at every attempt.",
+        "fr": "ABRP a refusé les données d'une voiture, ou ne répond pas. Une fois par nouveau type d'erreur, pas à chaque tentative.",
+        "de": "ABRP hat die Daten eines Autos abgelehnt oder antwortet nicht. Einmal pro neuer Fehlerart, nicht bei jedem Versuch.",
+        "es": "ABRP rechazó los datos de un coche, o no responde. Una vez por cada nuevo tipo de error, no en cada intento."
       },
       "fields": [
         {
-          "key": "device",
+          "key": "car",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "label": {
+            "en": "Car",
+            "fr": "Voiture",
+            "de": "Auto",
+            "es": "Coche"
+          }
         },
         {
-          "key": "target",
+          "key": "kind",
           "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "label": {
+            "en": "Error",
+            "fr": "Erreur",
+            "de": "Fehler",
+            "es": "Error"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "api_key",
+              "label": {
+                "en": "API key refused",
+                "fr": "Clé d'API refusée",
+                "de": "API-Schlüssel abgelehnt",
+                "es": "Clave API rechazada"
+              }
+            },
+            {
+              "value": "token",
+              "label": {
+                "en": "Car token refused",
+                "fr": "Jeton refusé",
+                "de": "Token abgelehnt",
+                "es": "Token rechazado"
+              }
+            },
+            {
+              "value": "rate_limit",
+              "label": {
+                "en": "Too many requests",
+                "fr": "Trop de requêtes",
+                "de": "Zu viele Anfragen",
+                "es": "Demasiadas solicitudes"
+              }
+            },
+            {
+              "value": "unreachable",
+              "label": {
+                "en": "ABRP does not answer",
+                "fr": "ABRP ne répond pas",
+                "de": "ABRP antwortet nicht",
+                "es": "ABRP no responde"
+              }
+            },
+            {
+              "value": "rejected",
+              "label": {
+                "en": "Data refused",
+                "fr": "Données refusées",
+                "de": "Daten abgelehnt",
+                "es": "Datos rechazados"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "car_name",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Car",
+            "fr": "Voiture",
+            "de": "Auto",
+            "es": "Coche"
+          }
+        },
+        {
+          "key": "error",
+          "type": "string",
+          "label": {
+            "en": "Error message",
+            "fr": "Message d'erreur",
+            "de": "Fehlermeldung",
+            "es": "Mensaje de error"
+          }
+        },
+        {
+          "key": "kind",
+          "type": "string",
+          "label": {
+            "en": "Kind of error",
+            "fr": "Type d'erreur",
+            "de": "Fehlerart",
+            "es": "Tipo de error"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "send_car_data",
+      "label": {
+        "en": "Send car data to ABRP",
+        "fr": "Envoyer les données de la voiture à ABRP",
+        "de": "Autodaten an ABRP senden",
+        "es": "Enviar datos del coche a ABRP"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Values read before (Get device value). Empty fields keep their last value; repeats and too frequent sends are skipped.",
+        "fr": "Valeurs lues avant (Récupérer le dernier état). Un champ vide garde sa dernière valeur ; doublons et envois trop fréquents sont écartés.",
+        "de": "Zuvor gelesene Werte (Gerätewert abrufen). Leere Felder behalten ihren Wert; Doppelte und zu häufige Sendungen entfallen.",
+        "es": "Valores leídos antes (Obtener valor del dispositivo). Un campo vacío conserva su valor; se omiten duplicados y envíos demasiado frecuentes."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
-          "key": "device",
+          "key": "car",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
+          "label": {
+            "en": "Car",
+            "fr": "Voiture",
+            "de": "Auto",
+            "es": "Coche"
+          },
+          "required": true
+        },
+        {
+          "key": "soc",
+          "type": "string",
+          "label": {
+            "en": "SoC (%)",
+            "fr": "SoC (%)",
+            "de": "SoC (%)",
+            "es": "SoC (%)"
+          },
+          "required": false,
+          "description": {
+            "en": "State of charge, e.g. {{0.0.last_value}}",
+            "fr": "Niveau de charge, ex. {{0.0.last_value}}",
+            "de": "Ladestand, z. B. {{0.0.last_value}}",
+            "es": "Nivel de carga, p. ej. {{0.0.last_value}}"
+          }
+        },
+        {
+          "key": "power",
+          "type": "string",
+          "label": {
+            "en": "Power",
+            "fr": "Puissance",
+            "de": "Leistung",
+            "es": "Potencia"
+          },
+          "required": false
+        },
+        {
+          "key": "speed",
+          "type": "string",
+          "label": {
+            "en": "Speed",
+            "fr": "Vitesse",
+            "de": "Geschwindigkeit",
+            "es": "Velocidad"
+          },
+          "required": false
+        },
+        {
+          "key": "position",
+          "type": "string",
+          "label": {
+            "en": "Position",
+            "fr": "Position",
+            "de": "Position",
+            "es": "Posición"
+          },
+          "required": false,
+          "description": {
+            "en": "Latitude and longitude: 48.8566, 2.3522",
+            "fr": "Latitude et longitude : 48.8566, 2.3522",
+            "de": "Breiten- und Längengrad: 48.8566, 2.3522",
+            "es": "Latitud y longitud: 48.8566, 2.3522"
+          }
+        },
+        {
+          "key": "is_charging",
+          "type": "string",
+          "label": {
+            "en": "Charging (1/0)",
+            "fr": "En charge (1/0)",
+            "de": "Lädt (1/0)",
+            "es": "Cargando (1/0)"
+          },
+          "required": false
+        },
+        {
+          "key": "is_parked",
+          "type": "string",
+          "label": {
+            "en": "Parked (1/0)",
+            "fr": "Garée (1/0)",
+            "de": "Geparkt (1/0)",
+            "es": "Aparcado (1/0)"
+          },
+          "required": false
+        },
+        {
+          "key": "ext_temp",
+          "type": "string",
+          "label": {
+            "en": "Outside temperature",
+            "fr": "Température extérieure",
+            "de": "Außentemperatur",
+            "es": "Temperatura exterior"
+          },
+          "required": false
+        },
+        {
+          "key": "odometer",
+          "type": "string",
+          "label": {
+            "en": "Odometer",
+            "fr": "Odomètre",
+            "de": "Kilometerstand",
+            "es": "Odómetro"
+          },
+          "required": false
+        },
+        {
+          "key": "est_battery_range",
+          "type": "string",
+          "label": {
+            "en": "Estimated range",
+            "fr": "Autonomie estimée",
+            "de": "Geschätzte Reichweite",
+            "es": "Autonomía estimada"
+          },
+          "required": false
+        }
+      ],
+      "outputs": [
+        {
+          "key": "sent",
+          "type": "boolean",
+          "label": {
+            "en": "Sent now",
+            "fr": "Envoyé maintenant",
+            "de": "Jetzt gesendet",
+            "es": "Enviado ahora"
+          }
+        }
+      ]
+    },
+    {
+      "key": "get_next_charge",
+      "label": {
+        "en": "Get the next charge from ABRP",
+        "fr": "Lire la prochaine recharge dans ABRP",
+        "de": "Nächste Ladung aus ABRP lesen",
+        "es": "Leer la próxima carga en ABRP"
+      },
+      "description": {
+        "en": "The state of charge the next charge of the active ABRP plan should reach, e.g. to set the charge limit.",
+        "fr": "Le niveau que la prochaine recharge du plan ABRP actif doit atteindre, ex. pour régler la limite de charge.",
+        "de": "Der Ladestand, den die nächste Ladung des aktiven ABRP-Plans erreichen soll, z. B. für das Ladelimit.",
+        "es": "El nivel que debe alcanzar la próxima carga del plan activo de ABRP, p. ej. para fijar el límite de carga."
+      },
+      "timeout_seconds": 20,
+      "fields": [
+        {
+          "key": "car",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Car",
+            "fr": "Voiture",
+            "de": "Auto",
+            "es": "Coche"
+          },
           "required": true
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
-          "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "key": "next_charge",
+          "type": "number",
+          "label": {
+            "en": "Charge to (%)",
+            "fr": "Charger jusqu'à (%)",
+            "de": "Laden bis (%)",
+            "es": "Cargar hasta (%)"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "cars",
+      "label": {
+        "en": "ABRP live data",
+        "fr": "Données ABRP",
+        "de": "ABRP-Live-Daten",
+        "es": "Datos de ABRP"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "State of charge known by ABRP and time of the last send, or the error, per car.",
+        "fr": "Niveau de charge connu d'ABRP et heure du dernier envoi, ou l'erreur, par voiture.",
+        "de": "Ladestand, den ABRP kennt, und Zeit des letzten Versands, oder der Fehler, pro Auto.",
+        "es": "Nivel de carga conocido por ABRP y hora del último envío, o el error, por coche."
+      },
+      "icon": "navigation",
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "label": {
+            "en": "Car (empty: all)",
+            "fr": "Voiture (vide : toutes)",
+            "de": "Auto (leer: alle)",
+            "es": "Coche (vacío: todos)"
+          }
+        },
+        {
+          "key": "hide",
+          "type": "multi_select",
+          "label": {
+            "en": "Hide",
+            "fr": "Masquer",
+            "de": "Ausblenden",
+            "es": "Ocultar"
+          },
+          "options": [
+            {
+              "value": "tiles",
+              "label": {
+                "en": "State of charge tiles",
+                "fr": "Tuiles du niveau de charge",
+                "de": "Ladestand-Kacheln",
+                "es": "Mosaicos del nivel de carga"
+              }
+            },
+            {
+              "value": "status",
+              "label": {
+                "en": "Send status",
+                "fr": "État des envois",
+                "de": "Versandstatus",
+                "es": "Estado de los envíos"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

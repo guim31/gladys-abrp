@@ -16,8 +16,8 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
-node --test --test-name-pattern "plug"    # tests whose name matches
+node --test test/hub.test.js              # one file
+node --test --test-name-pattern "429"     # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
 npm run format                            # Prettier, fix in place
@@ -32,17 +32,48 @@ pushing.
 
 ```
 index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
+src/app.js                        registers every SDK handler on the hub (also used by the tests)
+src/hub.js                        cars, sends, device states, scene trigger, connection status
+src/telemetry.js                  scene fields → ABRP values, sending rules (nextSend)
+src/abrp/client.js                Iternio telemetry API client (tlm/send, tlm/get_next_charge)
+src/devices.js                    one device per car (slot 1-3), frozen feature keys
+src/store.js                      /data/cars.json (last values, last send, no secret)
 src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+src/widgets.js                    dashboard widget `cars`
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
+src/texts.js                      every text in en/fr/de/es, ActionFailure
+src/logs.js                       one log line per failure streak
 gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys (mandatory)
+test/                             node --test: SDK's fake Gladys + a fake ABRP API on 127.0.0.1
 .github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
 ```
+
+## ABRP (Iternio telemetry API)
+
+- API: `https://api.iternio.com/1/`, documented at
+  <https://documenter.getpostman.com/view/7396339/SWTK5a8w>. GET or POST,
+  url-encoded parameters. The key goes in `Authorization: APIKEY <key>`, the
+  token and `tlm` (JSON) in the POST body: never a secret in a URL.
+- Seen on the real API (7/12/2026): an unknown key is HTTP 401
+  `{"status": "error", "errortext": "Unauthorized Key"}`
+  (`test/fixtures/abrp/`). The answer to a wrong token and the 429 are **not
+  documented**: the fake server models them (HTTP 200 status "error"
+  "Token not found", 429 with Retry-After); the client classifies by HTTP code
+  and by the words "token" / "key" in `errortext`. To check with a real key.
+- `tlm`: `utc` in **seconds**, `soc` %, `power` kW (**negative while
+  charging**, forced by `buildPoint`), `speed` km/h, `lat`/`lon`,
+  `is_charging`/`is_parked` 1/0, `ext_temp` °C, `odometer` and
+  `est_battery_range` km. ABRP wants a point every 5 s, accepts slower,
+  discourages slower than 30 s; it processes by the minute.
+- `tlm/get_next_charge` (key + token, no data sent) is what "Test the
+  connection" calls: whether a telemetry-only key may call it is not verified.
+- No public API key may be embedded: each user asks Iternio
+  (contact@iternio.com), or guim31 gets one for the integration later.
+- Gladys gives an integration **no read access to the devices of another
+  one**: the values arrive through the `send_car_data` scene action, whose
+  fields are all `string` (only string fields receive the scene variables),
+  10 fields at most (core limit). Empty field = keep the last value.
 
 ## Rules
 
@@ -58,7 +89,7 @@ test/                             node --test, against the SDK's fake Gladys (in
   one, `0`/`0` for a feature without a range (text, image...). A missing one
   can pass the publication on a core that does not check it, then fail when
   the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
+  SDK's fake Gladys refuses it on publication, and `test/gladys-rules.test.js`
   checks them.
 - **The container rootfs is read-only.** Write only under `/data`, the one
   writable volume. Never log tokens, passwords or API keys.
@@ -78,8 +109,8 @@ test/                             node --test, against the SDK's fake Gladys (in
   `type: "provider"`: 5.1.0). `test/manifest.test.js` ties the manifest to the
   code (defaults, action, scene and widget handlers): change both sides
   together.
-- **User-facing text** is bilingual (English and French): action messages,
-  manifest texts, and `docs/en.md` / `docs/fr.md`, kept in sync.
+- **User-facing text** is in English, French, German and Spanish: action
+  messages, manifest texts, and `docs/*.md`, kept in sync.
 - **Style.** Prettier formats, ESLint catches mistakes. Comments explain why,
   in English. Tests never touch the network.
 
@@ -189,6 +220,10 @@ code de ce dépôt. Compléter ce fichier quand un nouveau piège est découvert
   l'utilisateur. Le reste passe en debug (`LOG_LEVEL=debug`). Une erreur qui se répète écrit une ligne
   au premier échec et une au rétablissement, pas une par tentative. Jamais de secret ni d'adresse
   avec identifiants. Un test vérifie qu'un cycle normal n'écrit rien en info.
+- `publishChangedStates(states, { heartbeat })` compte le temps avec `Date.now()` du SDK, pas avec l'horloge
+  injectée : pour tester un heartbeat, le gérer soi-même (`forgetPublishedStates` puis republication).
+- **Lire un appareil d'une autre intégration est impossible** (pas d'API hôte) : une intégration qui « pousse » des
+  valeurs de Gladys vers un service passe par une action de scène à champs `string` (variables de scène).
 - **Heartbeat** : republier au moins toutes les 12 h une valeur qui ne change pas, sinon le front
   affiche « Pas de valeur récente » au-delà de 48 h.
 
