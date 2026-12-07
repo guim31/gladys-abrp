@@ -215,6 +215,7 @@ export class AbrpHub {
         }
         car.receivedAt = Number(saved.receivedAt);
         car.sent = saved.sent && typeof saved.sent === 'object' ? saved.sent : null;
+        car.failed = saved.failed && typeof saved.failed === 'object' ? saved.failed : null;
       }
     }
     return car;
@@ -234,6 +235,7 @@ export class AbrpHub {
         latest: car.latest,
         receivedAt: car.receivedAt,
         sent: car.sent,
+        failed: car.failed,
         attemptAt: car.attemptAt,
         blockedUntil: car.blockedUntil,
         successAt: car.successAt,
@@ -487,7 +489,9 @@ export class AbrpHub {
       try {
         await this.client.getNextCharge(this.config.apiKey, car.token);
         ok.push(this.displayName(car));
-        this.clearRefusal(car);
+        if ([ERROR_KINDS.API_KEY, ERROR_KINDS.TOKEN].includes(car.status)) {
+          this.clearRefusal(car);
+        }
       } catch (err) {
         const error = this.toError(err);
         failed.push(this.errorText(error, this.displayName(car)));
